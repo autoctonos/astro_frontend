@@ -1,15 +1,37 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import PaymentConfirmation from "@/components/payment-confirmation";
+import { http } from "@/lib/http";
 
-const query = Astro.url.searchParams;
-const ref = query.get("referenceCode");
-const state = query.get("transactionState") || query.get("state_pol");
-const message = query.get("message") || query.get("response_message_pol");
+/**
+ * Wompi redirige aquí con `?id=<transacción>`. El estado NO se toma de la URL (la
+ * escribe cualquiera): se le pregunta a Django, que consulta a Wompi con la llave privada
+ * y de paso reconcilia el Pago si el evento todavía no llegó.
+ */
+type EstadoPago = { estado: "aprobado" | "pendiente" | "rechazado"; referencia: string };
 
-const isApproved = state === "4" || state === "APPROVED";
-const isPending = state === "7" || state === "PENDING";
-const isDeclined = !isApproved && !isPending;
+const idTransaccion = Astro.url.searchParams.get("id") ?? "";
+let pago: EstadoPago | null = null;
+if (/^[A-Za-z0-9-]{1,64}$/.test(idTransaccion)) {
+  try {
+    pago = await http<EstadoPago>(
+      `/api/commerce/pagos/wompi/transacciones/${encodeURIComponent(idTransaccion)}/`,
+      {},
+      10000
+    );
+  } catch {
+    pago = null; // Sin respuesta: se muestra «en verificación», nunca un aprobado.
+  }
+}
+
+const ref = pago?.referencia ?? null;
+
+const isApproved = pago?.estado === "aprobado";
+// Sin `id` o sin respuesta de Wompi el estado es desconocido: «en verificación».
+const isPending = pago == null || pago.estado === "pendiente";
+const isDeclined = pago?.estado === "rechazado";
+
+Astro.response.headers.set("Cache-Control", "no-store");
 
 const config = isApproved
   ? {
@@ -73,10 +95,6 @@ const config = isApproved
           </div>
         )}
 
-        {message && (
-          <p class="mb-6 text-xs text-custom-black/50 italic">"{message}"</p>
-        )}
-
         <div class="flex flex-col gap-3">
           <a
             href="/"
@@ -99,5 +117,5 @@ const config = isApproved
     </div>
   </div>
 
-  <PaymentConfirmation client:load />
+  <PaymentConfirmation client:load aprobado={isApproved} />
 </Layout>

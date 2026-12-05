@@ -313,7 +313,7 @@ export default function CheckoutShipping() {
 
   const quoteErrorInfo = quoteError ? describeQuoteError(quoteError) : null;
 
-  async function goToPayU(confirmar = false) {
+  async function goToCheckout(confirmar = false) {
     if (!validate()) return;
     if (!activeQuote) return;
     setSubmitting(true);
@@ -324,13 +324,11 @@ export default function CheckoutShipping() {
         items: items.map((it) => ({ id: it.id, quantity: it.quantity })),
         notes,
         expectedTotal: activeQuote.totales.total,
-        description: `Compra Autóctonos (${items.length} ítems)`,
-        currency: "COP",
         confirmar,
       };
 
 
-      const res = await fetch("/api/payu/prepare", {
+      const res = await fetch("/api/checkout/prepare", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
@@ -364,7 +362,7 @@ export default function CheckoutShipping() {
       }
 
       const form = document.createElement("form");
-      form.method = "POST";
+      form.method = data.method === "POST" ? "POST" : "GET";
       form.action = data.action;
       Object.entries((data.fields as Record<string, string>) || {}).forEach(([k, v]) => {
         if (v == null || v === "") return;
@@ -993,11 +991,11 @@ export default function CheckoutShipping() {
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => goToPayU(!!repricedNotice)}
+                  onClick={() => goToCheckout(!!repricedNotice)}
                   className="group flex w-full items-center justify-center gap-2 rounded-xl bg-custom-dark-green py-3.5 text-base font-bold text-white shadow-lg shadow-custom-dark-green/20 transition-all duration-300 hover:bg-custom-medium-green hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <CreditCard className="size-4" />
-                  {repricedNotice ? "Confirmar y pagar" : "Pagar con PayU"}
+                  {repricedNotice ? "Confirmar y pagar" : "Pagar con Wompi"}
                   <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
 

@@ -2,19 +2,12 @@
 import { useEffect } from "react";
 import { clearCart } from "@/stores/cart";
 
-export default function PaymentConfirmation() {
+export default function PaymentConfirmation({ aprobado }: { aprobado: boolean }) {
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const state = urlParams.get('transactionState') || urlParams.get('state_pol');
-    
-    if (state === "APPROVED" || state === "4") {
-      localStorage.removeItem('cart-v1');
-      
-      clearCart();
-      
-      console.log('Carrito limpiado exitosamente');
-    }
-  }, []);
+    if (!aprobado) return;
+    localStorage.removeItem("cart-v1");
+    clearCart();
+  }, [aprobado]);
 
   return null;
 }
