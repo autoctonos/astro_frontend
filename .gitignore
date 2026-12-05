@@ -32,3 +32,5 @@ skills-lock.json
 .claude/
 .windsurf/
 .vercel
+
+.env.local
