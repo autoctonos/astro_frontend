@@ -22,8 +22,6 @@ services:
     profiles:
       - dev
 
-  # Servidor SSR de producción (adapter Node). Las PUBLIC_* van en build time;
-  # las PAYU_* se leen en runtime desde .env y nunca quedan dentro de la imagen.
   astro-prod:
     build:
       context: .

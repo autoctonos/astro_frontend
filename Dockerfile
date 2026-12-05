@@ -29,8 +29,6 @@ ENV PUBLIC_API_BASE=$PUBLIC_API_BASE \
     ASTRO_ADAPTER=node
 RUN npm run build
 
-# Etapa de producción: servidor SSR (páginas server-side + rutas api/payu/*).
-# Las credenciales PAYU_* NO se pasan en build: se leen en runtime (env_file / -e).
 FROM node:22-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production \

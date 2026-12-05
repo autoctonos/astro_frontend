@@ -1,19 +1,5 @@
 import { z } from "zod";
 
-/**
- * Reglas de los datos del comprador y de la dirección del checkout.
- *
- * Un solo módulo para el navegador (`CheckoutShipping.tsx`, validación campo a campo) y
- * para el servidor (`pages/api/payu/prepare.ts`, que no confía en lo que validó el
- * navegador). Django repite las reglas críticas en `commerce/serializers.py`.
- *
- * Cada validador recibe el valor crudo y devuelve el mensaje de error o `null`.
- * `normalize*` deja el valor en la forma que se guarda y se envía a PayU.
- */
-
-/* --------------------------------------------------------------------- tipos */
-
-/** Códigos de PayU (`payerDocumentType`): pasaporte es `PP`, no "Passport". */
 export const DOC_TYPES = [
   { value: "CC", label: "Cédula de ciudadanía" },
   { value: "CE", label: "Cédula de extranjería" },
@@ -39,17 +25,12 @@ export type AddressInput = {
   zip?: string | null;
 };
 
-/* ------------------------------------------------------------------- helpers */
-
 const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
 const digits = (s: string) => s.replace(/\D/g, "");
 const allSameDigit = (s: string) => /^(\d)\1+$/.test(s);
 
-/* --------------------------------------------------------------------- nombre */
 
 const NAME_MAX = 80;
-// Letras de cualquier alfabeto (tildes, ñ, ü), espacios, apóstrofo, guion y punto
-// (iniciales: "Ana M. Pérez").
 const NAME_RE = /^[\p{L}][\p{L}\p{M}'’. -]*$/u;
 
 export function normalizeFullName(v: string) {
@@ -66,8 +47,6 @@ export function validateFullName(raw: string): string | null {
   if (v.length > NAME_MAX) return `Máximo ${NAME_MAX} caracteres`;
   return null;
 }
-
-/* ---------------------------------------------------------------------- email */
 
 const EMAIL_MAX = 254;
 
@@ -133,15 +112,8 @@ export function suggestEmail(raw: string): string | null {
   return best && bestD > 0 && bestD <= 2 ? `${v.slice(0, at)}@${best}` : null;
 }
 
-/* -------------------------------------------------------------------- celular */
-
-/**
- * Celular colombiano: 10 dígitos, empieza por 3 y el segundo dígito es de un bloque
- * asignado por la CRC a móviles (30x, 31x, 32x, 33x, 35x).
- */
 const CELULAR_RE = /^3[0-35]\d{8}$/;
 
-/** Sólo dígitos; acepta que peguen "+57 300…" o "57300…" y quita el indicativo. */
 export function normalizePhone(v: string) {
   let d = digits(v);
   if (d.length > 10 && d.startsWith("57")) d = d.slice(2);
@@ -163,11 +135,8 @@ export function validatePhone(raw: string): string | null {
   return null;
 }
 
-/* ------------------------------------------------------------------ documento */
-
 type DocRule = {
   inputMode: "numeric" | "text";
-  /** Informativo: el recorte real lo hace `normalizeDocNumber` (un maxLength en el input cortaría un pegado con puntos). */
   maxLength: number;
   placeholder: string;
   hint: string;
@@ -180,7 +149,6 @@ export const DOC_RULES: Record<DocType, DocRule> = {
   PP: { inputMode: "text", maxLength: 20, placeholder: "AB123456", hint: "Letras y números, como aparece en el pasaporte" },
 };
 
-/** Dígito de verificación de la DIAN (módulo 11 con los pesos oficiales). */
 export function nitCheckDigit(base: string) {
   const pesos = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
   const suma = base
@@ -191,7 +159,6 @@ export function nitCheckDigit(base: string) {
   return r > 1 ? 11 - r : r;
 }
 
-/** Limpia mientras escribe: dígitos para CC/CE, dígitos + un guion para NIT, alfanumérico para PP. */
 export function normalizeDocNumber(docType: string, v: string) {
   switch (docType) {
     case "NIT": {
@@ -249,8 +216,6 @@ export function validateDocNumber(raw: string, docType: string): string | null {
   }
 }
 
-/* ------------------------------------------------------------------ dirección */
-
 const ADDRESS_MAX = 120;
 
 export function normalizeAddress(v: string) {
@@ -282,8 +247,6 @@ export function validateZip(raw: string | null | undefined): string | null {
 
 export const NOTES_MAX = 300;
 
-/* -------------------------------------------------------------- agregadores */
-
 export type BuyerField = keyof BuyerInput;
 
 export function validateBuyerField(field: BuyerField, buyer: BuyerInput): string | null {
@@ -313,9 +276,6 @@ export function normalizeBuyer(b: BuyerInput): BuyerInput {
   };
 }
 
-/* ------------------------------------------------------------------ servidor */
-
-/** Para el endpoint: valida con las mismas reglas y devuelve el comprador normalizado. */
 export const BuyerSchema = z
   .object({
     fullName: z.string().default(""),

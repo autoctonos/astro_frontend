@@ -36,7 +36,7 @@ A minimal storefront built with [Astro](https://astro.build) and React. It expos
 
 Items can be added from product pages and are stored in a [Zustand](https://github.com/pmndrs/zustand) store that persists to `localStorage`. The cart drawer allows updating quantities or removing items.
 
-### PayU checkout
+### Wompi checkout
 
-The shipping form posts to `/api/payu/prepare`, which returns the fields required by PayU. A temporary form is generated and submitted, redirecting the user to PayU for payment, after which PayU returns to `/checkout/response` with the transaction status.
+The shipping form posts to `/api/checkout/prepare`, which re-quotes on the server, creates the pending order in Django and returns the Wompi Web Checkout fields (Django computes the integrity signature; no Wompi credential lives in this app). A temporary `GET` form sends the buyer to `https://checkout.wompi.co/p/`; Wompi redirects back to `/checkout/response?id=<transaction>`, which asks Django for the verified status. Only server env var: `WOMPI_REDIRECT_URL` (optional, defaults to `/checkout/response` on the same domain).
 

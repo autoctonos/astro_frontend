@@ -1,6 +1,5 @@
 import type { APIRoute } from "astro";
 import { getSecret } from "astro:env/server";
-import crypto from "node:crypto";
 import { z } from "zod";
 import { CotizacionSchema, parseCotizacionError } from "@/api/schemas/shipping";
 import {
@@ -63,11 +62,6 @@ const BodySchema = z.object({
    * si cambió; jamás para calcular ni firmar el monto.
    */
   expectedTotal: z.string().optional().nullable(),
-  referenceCode: z.string().optional().nullable(),
-  description: z.string().optional().nullable(),
-  currency: z.string().default("COP"),
-  tax: z.coerce.number().default(0),
-  taxReturnBase: z.coerce.number().default(0),
   /**
    * true sólo cuando el cliente ya vio el aviso de reprecio y confirmó explícitamente.
    * Mientras sea false, esta llamada es de sólo lectura: NO debe crear un Pedido — si lo
@@ -77,10 +71,28 @@ const BodySchema = z.object({
   confirmar: z.boolean().default(false),
 });
 
-/** Sólo para `tax` / `taxReturnBase`. El `amount` NUNCA pasa por aquí. */
-function toMoneyString(n: number) {
-  return (Math.round(n * 100) / 100).toFixed(2);
-}
+/** Único destino permitido del formulario: aunque el backend mandara otra URL, no se usa. */
+const WOMPI_CHECKOUT_URL = "https://checkout.wompi.co/p/";
+
+/**
+ * Lo que devuelve `POST /api/commerce/pedidos/crear/`. Django calcula la firma de
+ * integridad con un secreto que este runtime NO conoce: Vercel no guarda ninguna
+ * credencial de Wompi.
+ */
+const PedidoCreadoSchema = z.object({
+  id_pedido: z.number(),
+  referencia: z.string().min(1),
+  total: z.string(),
+  checkout: z.object({
+    url: z.literal(WOMPI_CHECKOUT_URL),
+    llave_publica: z.string().regex(/^pub_(test|prod)_/),
+    referencia: z.string().min(1),
+    monto_en_centavos: z.number().int().positive(),
+    moneda: z.literal("COP"),
+    expiracion: z.string().min(1),
+    firma_integridad: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+});
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -115,26 +127,13 @@ export const POST: APIRoute = async ({ request }) => {
     items,
     notes,
     expectedTotal,
-    description,
-    currency,
-    tax,
-    taxReturnBase,
     confirmar,
   } = parsed.data;
 
-  // getSecret lee en runtime (adapter Vercel o Node). `import.meta.env.PAYU_*` se
-  // incrustaba en el bundle en build time: sin las variables en el build quedaba
-  // `undefined`, y con ellas el secreto terminaba dentro del artefacto.
-  const MERCHANT_ID = getSecret("PAYU_MERCHANT_ID");
-  const ACCOUNT_ID = getSecret("PAYU_ACCOUNT_ID");
-  const API_KEY = getSecret("PAYU_API_KEY");
-  const MODE = getSecret("PAYU_MODE") || "sandbox";
-  const RESPONSE_URL = getSecret("PAYU_RESPONSE_URL") ?? "";
-  const CONFIRMATION_URL = getSecret("PAYU_CONFIRMATION_URL") ?? "";
-
-  if (!MERCHANT_ID || !ACCOUNT_ID || !API_KEY) {
-    return json({ error: "Faltan credenciales PayU." }, 500);
-  }
+  // No es un secreto, pero se lee en runtime (`getSecret`) para poder cambiarlo sin
+  // rebuild. Sin la variable, la página de respuesta de este mismo dominio.
+  const REDIRECT_URL =
+    getSecret("WOMPI_REDIRECT_URL") || new URL("/checkout/response", request.url).toString();
 
   /* --------- Re-cotización server-to-server: la única fuente del monto --------- */
 
@@ -185,10 +184,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
   const quote = quoteParsed.data;
 
-  /**
-   * VERBATIM. El mismo string entra a la firma y al campo del formulario: pasarlo por
-   * Number()/toFixed() cambiaría un dígito y PayU rechazaría la firma.
-   */
+  /** Sólo para detectar un reprecio. El monto que se cobra lo firma Django (en centavos). */
   const amount = quote.totales.total;
 
   const ofrecido = expectedTotal != null ? Number(expectedTotal) : null;
@@ -248,66 +244,45 @@ export const POST: APIRoute = async ({ request }) => {
         409
       );
     }
+    if (orderRes.status === 503) {
+      // Django no tiene bien configurado Wompi: no se creó ningún pedido.
+      return json({ error: "Los pagos no están disponibles en este momento. Intenta más tarde." }, 503);
+    }
     return json({ error: "No pudimos registrar el pedido. Intenta de nuevo." }, 502);
   }
 
-  const orderData = (await orderRes.json().catch(() => null)) as {
-    id_pedido?: number;
-    referencia_payu?: string;
-  } | null;
-  if (!orderData?.referencia_payu) {
+  const orderParsed = PedidoCreadoSchema.safeParse(await orderRes.json().catch(() => null));
+  if (!orderParsed.success) {
     return json({ error: "No pudimos registrar el pedido. Intenta de nuevo." }, 502);
   }
+  const { checkout } = orderParsed.data;
 
-  const ref = orderData.referencia_payu;
-
-  // Firma: apiKey~merchantId~referenceCode~amount~currency (SHA256)
-  // https://developers.payulatam.com/.../payment-form.html
-  const base = `${API_KEY}~${MERCHANT_ID}~${ref}~${amount}~${currency}`;
-  const signature = crypto.createHash("sha256").update(base, "utf8").digest("hex");
-
-  const action =
-    MODE === "prod"
-      ? "https://checkout.payulatam.com/ppp-web-gateway-payu/"
-      : "https://sandbox.checkout.payulatam.com/ppp-web-gateway-payu/";
-
+  // Web Checkout de Wompi: formulario GET a https://checkout.wompi.co/p/
+  // https://docs.wompi.co/docs/colombia/widget-checkout-web/
   const fields: Record<string, string> = {
-    // Obligatorios
-    merchantId: MERCHANT_ID,
-    accountId: ACCOUNT_ID,
-    description: description || `Compra Autóctonos (${items.length} ítems)`,
-    referenceCode: ref,
-    amount,
-    tax: toMoneyString(tax),
-    taxReturnBase: toMoneyString(taxReturnBase),
-    currency,
-    signature,
-    algorithmSignature: "SHA256",
-    test: MODE === "prod" ? "0" : "1",
-    responseUrl: RESPONSE_URL,
-    confirmationUrl: CONFIRMATION_URL,
+    "public-key": checkout.llave_publica,
+    currency: checkout.moneda,
+    "amount-in-cents": String(checkout.monto_en_centavos),
+    reference: checkout.referencia,
+    "signature:integrity": checkout.firma_integridad,
+    "expiration-time": checkout.expiracion,
+    "redirect-url": REDIRECT_URL,
 
-    // Payer / Buyer
-    payerFullName: buyer.fullName,
-    payerEmail: buyer.email,
-    payerPhone: buyer.phone,
-    payerDocumentType: buyer.docType,
-    payerDocument: buyer.docNumber,
-    buyerFullName: buyer.fullName,
-    buyerEmail: buyer.email,
-    buyerDocumentType: buyer.docType,
-    buyerDocument: buyer.docNumber,
-    telephone: buyer.phone,
+    "customer-data:email": buyer.email,
+    "customer-data:full-name": buyer.fullName,
+    "customer-data:phone-number": buyer.phone,
+    "customer-data:phone-number-prefix": "+57",
+    "customer-data:legal-id": buyer.docNumber,
+    "customer-data:legal-id-type": buyer.docType,
 
-    // Envío
-    shippingCountry: shipping.country || "CO",
-    shippingState: shipping.state,
-    shippingCity: shipping.city,
-    shippingAddress: shipping.address,
-    zipCode: shipping.zip || "",
+    "shipping-address:address-line-1": shipping.address,
+    "shipping-address:country": shipping.country || "CO",
+    "shipping-address:region": shipping.state,
+    "shipping-address:city": shipping.city,
+    "shipping-address:phone-number": buyer.phone,
+    "shipping-address:name": buyer.fullName,
   };
+  if (shipping.zip) fields["shipping-address:postal-code"] = shipping.zip;
 
-  if (notes) fields.extra1 = notes.slice(0, 250);
-
-  return json({ action, fields, quote, repriced });
+  return json({ action: WOMPI_CHECKOUT_URL, method: "GET", fields, quote, repriced });
 };

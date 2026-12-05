@@ -263,7 +263,7 @@ export default function ProductActions({
       <ul className="flex flex-col gap-2.5 border-t border-custom-black/10 pt-5 text-sm text-custom-black/65">
         <li className="flex items-center gap-2.5">
           <ShieldCheck className="size-4 shrink-0 text-custom-medium-green" aria-hidden="true" />
-          Pago seguro con PayU
+          Pago seguro con Wompi
         </li>
         <li className="flex items-center gap-2.5">
           <Sprout className="size-4 shrink-0 text-custom-medium-green" aria-hidden="true" />

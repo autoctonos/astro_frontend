@@ -10,7 +10,7 @@ const adapter =
 export default defineConfig({
   output: "server",
   adapter,
-  security: { checkOrigin: false },
+  server: { allowedHosts: [".trycloudflare.com"] },
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
