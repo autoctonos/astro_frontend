@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ProductPhoto from "@/components/ProductPhoto";
 import { Button } from "@heroui/react";
+import { RUTA_TERMINOS } from "@/lib/legal";
 import {
   Minus,
   Plus,
@@ -17,13 +18,6 @@ import {
   formatCOP,
 } from "@/stores/cart";
 
-// ── Flete gratis por monto: PAUSADO para una siguiente versión ─────────────────────
-// Umbral del envío gratis, sólo para la barra de progreso. El costo real del envío lo
-// calcula el backend en el checkout: depende del destino, del peso y de cuántos
-// productores despachan el pedido, así que aquí no se puede adivinar un monto.
-// Para reactivar: descomentar esta constante, `progressPct` y el bloque «Progreso envío
-// gratis» del footer, y volver a importar `Leaf`. Ver también `PromoBanner.tsx`.
-// const FREE_SHIPPING_MIN = 200000;
 
 export default function CartDrawer({ showInCheckout = false }: { showInCheckout?: boolean }) {
   const isOpen = useCartStore((s) => s.isOpen);
@@ -79,9 +73,6 @@ export default function CartDrawer({ showInCheckout = false }: { showInCheckout?
         : 0),
     0
   );
-  // Flete gratis pausado (ver FREE_SHIPPING_MIN):
-  // const progressPct = Math.min(100, (discountedSubtotal / FREE_SHIPPING_MIN) * 100);
-
   return (
     <div
       className="fixed inset-0 z-[9999] flex justify-end"
@@ -308,8 +299,12 @@ export default function CartDrawer({ showInCheckout = false }: { showInCheckout?
                   />
                 </Button>
 
-                <p className="text-center text-[10px] leading-relaxed text-custom-black/50">
-                  Al continuar aceptas nuestros Términos y Condiciones.
+                <p className="text-center text-[11px] leading-relaxed text-custom-black/60">
+                  Antes de pagar te pediremos aceptar los{" "}
+                  <a href={RUTA_TERMINOS} className="underline underline-offset-2 hover:text-custom-dark-green">
+                    términos y condiciones
+                  </a>
+                  .
                 </p>
               </div>
             </div>

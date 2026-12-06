@@ -1,0 +1,161 @@
+---
+import LegalPage from "@/components/LegalPage.astro";
+import { RESPONSABLE, RUTA_TERMINOS, VERSION_POLITICA_DATOS } from "@/lib/legal";
+
+const secciones = [
+  { id: "responsable", titulo: "Responsable" },
+  { id: "marco", titulo: "Marco legal" },
+  { id: "datos", titulo: "Datos que recogemos" },
+  { id: "finalidades", titulo: "Para qué los usamos" },
+  { id: "terceros", titulo: "Con quién los compartimos" },
+  { id: "pagos", titulo: "Datos de pago" },
+  { id: "derechos", titulo: "Tus derechos" },
+  { id: "ejercer", titulo: "Cómo ejercerlos" },
+  { id: "conservacion", titulo: "Conservación y seguridad" },
+  { id: "navegador", titulo: "Almacenamiento en tu navegador" },
+  { id: "menores", titulo: "Menores de edad" },
+  { id: "cambios", titulo: "Vigencia y cambios" },
+];
+const contacto = "/contacto?motivo=datos";
+const resumen = [
+  "Pedimos solo lo necesario para <strong>procesar y entregar tu pedido</strong>.",
+  "<strong>No vendemos tus datos</strong> ni te enviamos publicidad sin un permiso aparte.",
+  "Los datos de tu tarjeta los maneja <strong>Wompi</strong>; nosotros nunca los vemos.",
+  "Puedes <strong>consultar, corregir o pedir que borremos</strong> tus datos cuando quieras.",
+];
+---
+
+<LegalPage
+  title="Política de tratamiento de datos personales"
+  description="Cómo Autóctonos recoge, usa y protege tus datos personales, y cómo ejercer tus derechos (Ley 1581 de 2012)."
+  lede="Qué datos tuyos usamos, para qué, con quién los compartimos y cómo puedes consultarlos, corregirlos o pedir que los borremos."
+  version={VERSION_POLITICA_DATOS}
+  resumen={resumen}
+  secciones={secciones}
+  motivoContacto="datos"
+>
+  <section id="responsable">
+    <h2><span class="num">1.</span>Responsable del tratamiento</h2>
+    <p>El responsable de tus datos personales es el titular de la tienda {RESPONSABLE.marca}
+      ({RESPONSABLE.sitio}), con domicilio en {RESPONSABLE.ciudad}. Correo de atención:
+      {RESPONSABLE.correo}. Si necesitas sus datos de identificación para un trámite, pídelos
+      desde <a href={contacto}>Contacto</a>.</p>
+    <p>Para cualquier solicitud sobre tus datos, usa el canal de <a href={contacto}>Contacto</a>
+      y elige «Mis datos personales».</p>
+  </section>
+
+  <section id="marco">
+    <h2><span class="num">2.</span>Marco legal</h2>
+    <p>Esta política se rige por la Ley 1581 de 2012, el Decreto 1377 de 2013 (incorporado en el
+      Decreto Único 1074 de 2015) y demás normas colombianas de protección de datos personales.
+      Aplica a los datos que recogemos a través de este sitio y de los canales de atención.</p>
+  </section>
+
+  <section id="datos">
+    <h2><span class="num">3.</span>Datos que recogemos</h2>
+    <p>Solo pedimos lo necesario para venderte y entregarte tus productos:</p>
+    <ul>
+      <li><strong>Identificación:</strong> nombre completo, tipo y número de documento.</li>
+      <li><strong>Contacto:</strong> correo electrónico y número de celular.</li>
+      <li><strong>Entrega:</strong> departamento, municipio, dirección, código postal (opcional) y las notas que escribas para el pedido.</li>
+      <li><strong>Del pedido:</strong> productos, valores, fecha, estado del pago y la referencia del pedido.</li>
+      <li><strong>Prueba de tu autorización:</strong> fecha y hora en que la diste, la versión de esta política y la dirección IP desde la que compraste.</li>
+    </ul>
+    <p>No recogemos datos sensibles ni datos de tarjetas (ver «Datos de pago»).</p>
+  </section>
+
+  <section id="finalidades">
+    <h2><span class="num">4.</span>Para qué los usamos</h2>
+    <ul>
+      <li>Procesar tu pedido y confirmarte el pago por correo electrónico.</li>
+      <li>Coordinar con los productores y la transportadora el alistamiento y la entrega.</li>
+      <li>Contactarte sobre tu pedido: confirmar datos de entrega, informarte de novedades o, si un pago no se completa, ayudarte a terminar la compra.</li>
+      <li>Atender tus peticiones, quejas, reclamos, garantías, retractos y reversiones de pago.</li>
+      <li>Cumplir obligaciones legales, contables y tributarias.</li>
+      <li>Prevenir fraudes y proteger la seguridad del sitio.</li>
+    </ul>
+    <p>No usamos tus datos para enviarte publicidad sin una autorización aparte, y no los vendemos.</p>
+  </section>
+
+  <section id="terceros">
+    <h2><span class="num">5.</span>Con quién los compartimos</h2>
+    <p>Compartimos solo los datos necesarios para cada finalidad, con quienes nos ayudan a prestar el servicio y se obligan a protegerlos:</p>
+    <ul>
+      <li><strong>Wompi (Bancolombia):</strong> procesa los pagos.</li>
+      <li><strong>Productores aliados y transportadora:</strong> reciben los datos de entrega y contacto necesarios para despachar tu pedido.</li>
+      <li><strong>Google (Gmail):</strong> envío de los correos de confirmación.</li>
+      <li><strong>Telegram:</strong> avisos internos al equipo de {RESPONSABLE.marca} sobre pedidos nuevos y pagos no completados, en un grupo privado.</li>
+      <li><strong>Proveedores de infraestructura</strong> (Vercel, Amazon Web Services, Supabase y Cloudinary): alojan el sitio, la base de datos y las imágenes.</li>
+      <li><strong>Autoridades</strong>, cuando una norma o una orden judicial lo exija.</li>
+    </ul>
+    <p>Algunos de estos proveedores guardan información en servidores fuera de Colombia. Al
+      autorizar esta política aceptas esa transferencia internacional, que se hace solo para las
+      finalidades descritas y con proveedores que aplican medidas de seguridad reconocidas.</p>
+  </section>
+
+  <section id="pagos">
+    <h2><span class="num">6.</span>Datos de pago</h2>
+    <p>Los pagos se hacen en la plataforma de Wompi. Los datos de tu tarjeta, cuenta o billetera
+      los recibe y protege Wompi; {RESPONSABLE.marca} nunca los ve ni los guarda. Wompi solo nos
+      informa el resultado del pago, el medio usado y, en tarjetas, la marca y los últimos cuatro
+      dígitos.</p>
+  </section>
+
+  <section id="derechos">
+    <h2><span class="num">7.</span>Tus derechos</h2>
+    <p>Como titular de los datos puedes, en cualquier momento y sin costo:</p>
+    <ul>
+      <li>Conocer, actualizar y rectificar tus datos.</li>
+      <li>Pedir prueba de la autorización que nos diste.</li>
+      <li>Saber cómo hemos usado tus datos.</li>
+      <li>Revocar la autorización o pedir que suprimamos tus datos, salvo cuando debamos conservarlos por una obligación legal o contractual.</li>
+      <li>Presentar quejas ante la Superintendencia de Industria y Comercio, después de haber hecho tu consulta o reclamo con nosotros.</li>
+    </ul>
+  </section>
+
+  <section id="ejercer">
+    <h2><span class="num">8.</span>Cómo ejercer tus derechos</h2>
+    <p>Escríbenos desde <a href={contacto}>Contacto</a> (motivo «Mis datos personales»)  o al correo
+      {RESPONSABLE.correo}, con tu nombre, número de documento,
+      lo que pides y, si se trata de un pedido, su referencia (<code>PEDIDO-…</code>). Podemos
+      pedirte información adicional para verificar tu identidad.</p>
+    <ul>
+      <li><strong>Consultas:</strong> respondemos en máximo 10 días hábiles. Si no es posible, te
+        avisamos el motivo y respondemos en máximo 5 días hábiles más.</li>
+      <li><strong>Reclamos</strong> (corrección, actualización, supresión o revocatoria): respondemos en
+        máximo 15 días hábiles, prorrogables hasta 8 días hábiles más, con aviso previo. Si el
+        reclamo está incompleto, te pedimos completarlo dentro de los 5 días siguientes.</li>
+    </ul>
+  </section>
+
+  <section id="conservacion">
+    <h2><span class="num">9.</span>Conservación y seguridad</h2>
+    <p>Conservamos tus datos mientras sean necesarios para las finalidades descritas y durante los
+      plazos que exigen las normas contables, tributarias y de protección al consumidor. Luego los
+      eliminamos o anonimizamos.</p>
+    <p>Protegemos la información con conexiones cifradas (HTTPS), accesos restringidos al equipo
+      autorizado y credenciales que no se comparten. Los avisos internos de pedidos se envían
+      protegidos contra reenvío.</p>
+  </section>
+
+  <section id="navegador">
+    <h2><span class="num">10.</span>Almacenamiento en tu navegador</h2>
+    <p>El sitio guarda tu carrito de compras en el almacenamiento local de tu navegador para que no
+      lo pierdas al recargar la página. No usamos cookies de publicidad ni de seguimiento. Puedes
+      borrar estos datos desde la configuración de tu navegador.</p>
+  </section>
+
+  <section id="menores">
+    <h2><span class="num">11.</span>Menores de edad</h2>
+    <p>Este sitio está dirigido a mayores de edad. No recogemos a sabiendas datos de niños, niñas o
+      adolescentes; si detectamos alguno, lo eliminamos.</p>
+  </section>
+
+  <section id="cambios">
+    <h2><span class="num">12.</span>Vigencia y cambios</h2>
+    <p>Esta política rige desde la fecha indicada al inicio. Si la cambiamos de forma sustancial, lo
+      publicaremos en esta página con una nueva versión y, cuando la ley lo exija, pediremos de
+      nuevo tu autorización. Cada pedido guarda la versión que aceptaste.</p>
+    <p>Consulta también nuestros <a href={RUTA_TERMINOS}>términos y condiciones</a>.</p>
+  </section>
+</LegalPage>

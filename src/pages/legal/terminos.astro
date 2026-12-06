@@ -1,0 +1,153 @@
+---
+import LegalPage from "@/components/LegalPage.astro";
+import { RESPONSABLE, RUTA_POLITICA_DATOS, VERSION_TERMINOS } from "@/lib/legal";
+
+const secciones = [
+  { id: "quienes", titulo: "Quiénes somos" },
+  { id: "aceptacion", titulo: "Aceptación" },
+  { id: "productos", titulo: "Productos" },
+  { id: "precios", titulo: "Precios y envío" },
+  { id: "compra", titulo: "Compra y pago" },
+  { id: "entrega", titulo: "Entrega" },
+  { id: "retracto", titulo: "Derecho de retracto" },
+  { id: "reversion", titulo: "Reversión del pago" },
+  { id: "garantia", titulo: "Garantía" },
+  { id: "pqr", titulo: "Peticiones, quejas y reclamos" },
+  { id: "datos", titulo: "Datos personales" },
+  { id: "propiedad", titulo: "Propiedad intelectual" },
+  { id: "ley", titulo: "Ley aplicable y cambios" },
+];
+const contacto = "/contacto?motivo=devoluciones";
+const resumen = [
+  "Ves el <strong>total exacto</strong> (productos + envío) antes de pagar.",
+  "Pagas de forma segura con <strong>Wompi</strong>; nunca vemos los datos de tu tarjeta.",
+  "Puedes <strong>retractarte en 5 días hábiles</strong>, salvo en productos perecederos.",
+  "Si un producto llega mal, lo <strong>reponemos o te devolvemos el dinero</strong>.",
+];
+---
+
+<LegalPage
+  title="Términos y condiciones"
+  description="Condiciones de compra en Autóctonos: precios, envíos, pagos, derecho de retracto, reversión del pago y garantías."
+  lede="Las reglas de compra en Autóctonos, explicadas con claridad: precios, envíos, pagos y lo que puedes hacer si algo no sale como esperabas."
+  version={VERSION_TERMINOS}
+  resumen={resumen}
+  secciones={secciones}
+  motivoContacto="devoluciones"
+>
+  <section id="quienes">
+    <h2><span class="num">1.</span>Quiénes somos</h2>
+    <p>{RESPONSABLE.marca} ({RESPONSABLE.sitio}) es una tienda en línea que vende productos
+      elaborados por productores aliados de Colombia. La tienda responde por cada venta frente al
+      comprador.</p>
+    <p>Operamos desde {RESPONSABLE.ciudad}. Para cualquier pregunta, o si necesitas los datos de
+      identificación del responsable para un trámite, escríbenos desde
+      <a href={contacto}>Contacto</a>.</p>
+  </section>
+
+  <section id="aceptacion">
+    <h2><span class="num">2.</span>Aceptación</h2>
+    <p>Al comprar en el sitio aceptas estos términos. Antes de pagar te pedimos aceptarlos de forma
+      expresa; cada pedido guarda la versión que aceptaste. Debes ser mayor de edad y dar
+      información verdadera.</p>
+  </section>
+
+  <section id="productos">
+    <h2><span class="num">3.</span>Productos</h2>
+    <p>Describimos cada producto con su presentación, peso o contenido y las fotos de referencia.
+      Al ser productos artesanales y del campo, pueden tener pequeñas variaciones de color, forma o
+      tamaño que no afectan su calidad. La disponibilidad depende de cada productor; si un producto
+      deja de estar disponible después de tu pago, te contactamos para ofrecerte un cambio o la
+      devolución del dinero.</p>
+  </section>
+
+  <section id="precios">
+    <h2><span class="num">4.</span>Precios y costo de envío</h2>
+    <ul>
+      <li>Los precios están en pesos colombianos (COP) e incluyen los impuestos aplicables.</li>
+      <li>El envío se calcula en el checkout según el municipio de destino, el peso y la cantidad de
+        productores del pedido: cada productor despacha su parte por separado.</li>
+      <li>Antes de pagar ves el total exacto: productos, envío y descuentos. Si el valor cambia
+        mientras compras, te lo mostramos y debes confirmarlo de nuevo.</li>
+    </ul>
+  </section>
+
+  <section id="compra">
+    <h2><span class="num">5.</span>Compra y pago</h2>
+    <p>Los pagos se procesan con <strong>Wompi</strong> (tarjetas, PSE, Nequi y otros medios que
+      Wompi habilite). {RESPONSABLE.marca} no ve ni guarda los datos de tu medio de pago.</p>
+    <p>Tu pedido queda confirmado cuando Wompi aprueba el pago: lo ves en pantalla y te llega un
+      correo con la referencia del pedido (<code>PEDIDO-…</code>). Si el pago es rechazado no se
+      hace ningún cobro y podemos contactarte para ayudarte a completar la compra.</p>
+  </section>
+
+  <section id="entrega">
+    <h2><span class="num">6.</span>Entrega</h2>
+    <ul>
+      <li>El tiempo estimado de entrega se muestra en el checkout, en días hábiles, y cuenta desde la
+        confirmación del pago.</li>
+      <li>Si tu pedido incluye productos de varios productores, puede llegar en varios paquetes.</li>
+      <li>Revisa que la dirección y el celular sean correctos: los usamos para coordinar la entrega.</li>
+      <li>Los productos que requieren frío se despachan con el empaque adecuado.</li>
+    </ul>
+  </section>
+
+  <section id="retracto">
+    <h2><span class="num">7.</span>Derecho de retracto</h2>
+    <p>Según el artículo 47 de la Ley 1480 de 2011, puedes retractarte de la compra dentro de los
+      <strong>5 días hábiles</strong> siguientes a la entrega, escribiéndonos desde
+      <a href={contacto}>Contacto</a> con la referencia del pedido.</p>
+    <ul>
+      <li>Debes devolver el producto en las mismas condiciones en que lo recibiste. Los costos de
+        transporte de la devolución corren por tu cuenta.</li>
+      <li>Te devolvemos el dinero en un plazo máximo de 30 días calendario desde tu solicitud.</li>
+      <li><strong>No aplica</strong>, como lo prevé la misma ley, a bienes perecederos (por ejemplo
+        alimentos frescos, lácteos o productos refrigerados) ni a bienes de uso personal.</li>
+    </ul>
+  </section>
+
+  <section id="reversion">
+    <h2><span class="num">8.</span>Reversión del pago</h2>
+    <p>Según el artículo 51 de la Ley 1480 de 2011, puedes pedir la reversión del pago si fuiste
+      víctima de fraude, si la compra no fue solicitada, si no recibiste el producto, o si el producto
+      no corresponde a lo pedido o está defectuoso. Debes pedirlo dentro de los <strong>5 días
+      hábiles</strong> siguientes a cuando conociste el hecho: escríbenos desde
+      <a href={contacto}>Contacto</a> y presenta la solicitud ante la entidad emisora de tu
+      medio de pago.</p>
+  </section>
+
+  <section id="garantia">
+    <h2><span class="num">9.</span>Garantía</h2>
+    <p>Respondemos por la calidad, idoneidad y seguridad de los productos, según su naturaleza. Si un
+      producto llega en mal estado o no corresponde a lo que compraste, escríbenos lo antes posible
+      (en productos perecederos, el mismo día de la entrega) con la referencia del pedido y fotos.
+      Según el caso, repondremos el producto o devolveremos el dinero.</p>
+  </section>
+
+  <section id="pqr">
+    <h2><span class="num">10.</span>Peticiones, quejas y reclamos</h2>
+    <p>Atendemos tus peticiones, quejas y reclamos desde <a href={contacto}>Contacto</a>.
+      Respondemos en máximo 15 días hábiles. Si no quedas conforme, puedes acudir a la
+      Superintendencia de Industria y Comercio.</p>
+  </section>
+
+  <section id="datos">
+    <h2><span class="num">11.</span>Datos personales</h2>
+    <p>Tratamos tus datos según nuestra
+      <a href={RUTA_POLITICA_DATOS}>política de tratamiento de datos personales</a>, que también
+      aceptas de forma expresa antes de pagar.</p>
+  </section>
+
+  <section id="propiedad">
+    <h2><span class="num">12.</span>Propiedad intelectual</h2>
+    <p>La marca {RESPONSABLE.marca}, los textos, las fotos y el diseño del sitio pertenecen a su
+      titular o a los productores aliados. No pueden usarse sin autorización.</p>
+  </section>
+
+  <section id="ley">
+    <h2><span class="num">13.</span>Ley aplicable y cambios</h2>
+    <p>Estos términos se rigen por las leyes de Colombia, en especial la Ley 1480 de 2011 (Estatuto
+      del Consumidor) y la Ley 527 de 1999. Podemos actualizarlos; la versión vigente es la publicada
+      en esta página y cada compra se rige por la versión aceptada al pagar.</p>
+  </section>
+</LegalPage>
