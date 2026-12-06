@@ -715,9 +715,6 @@ export default function CheckoutShipping() {
                               <h4 className="line-clamp-2 text-sm font-semibold leading-snug text-custom-dark-green">
                                 {it.name}
                               </h4>
-                              <p className="mt-0.5 text-xs tabular-nums text-custom-black/60">
-                                {formatCOP(it.price)} c/u
-                              </p>
                             </div>
                             <div className="shrink-0 text-right tabular-nums">
                               <span className="text-sm font-bold text-custom-dark-green">

@@ -1,5 +1,6 @@
 import { Link } from "@heroui/react";
 import { RUTA_POLITICA_DATOS, RUTA_TERMINOS } from "@/lib/legal";
+import { VERSION } from "@/lib/version";
 
 type FooterLink = {
   label: string;
@@ -73,6 +74,9 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-center gap-4 border-t border-custom-medium-green/30 pt-6 text-xs text-custom-cream/70 sm:flex-row">
+          <p className="font-mono text-[11px] tabular-nums text-custom-cream/70" title="Versión del sitio y commit desplegado">
+              Autóctonos v{VERSION}
+            </p>
           <p className="text-center sm:text-left">
             &copy; 2026 Autóctonos. Todos los derechos reservados.
           </p>
@@ -84,6 +88,7 @@ export default function Footer() {
               Tratamiento de datos personales
             </a>
           </nav>
+          
         </div>
       </div>
     </footer>
