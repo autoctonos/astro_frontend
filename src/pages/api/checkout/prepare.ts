@@ -57,28 +57,20 @@ const BodySchema = z.object({
     )
     .min(1),
   notes: z.string().max(NOTES_MAX).optional().nullable(),
-  /**
-   * Total que el cliente creía que iba a pagar. **Sólo se usa para comparar** y avisarle
-   * si cambió; jamás para calcular ni firmar el monto.
-   */
+  consent: z.object({
+    terms: z.boolean().refine((v) => v === true, "Acepta los términos y condiciones para continuar"),
+    dataConsent: z
+      .boolean()
+      .refine((v) => v === true, "Autoriza el tratamiento de tus datos para poder procesar tu pedido"),
+    termsVersion: z.string().min(1).max(20),
+    privacyVersion: z.string().min(1).max(20),
+  }),
   expectedTotal: z.string().optional().nullable(),
-  /**
-   * true sólo cuando el cliente ya vio el aviso de reprecio y confirmó explícitamente.
-   * Mientras sea false, esta llamada es de sólo lectura: NO debe crear un Pedido — si lo
-   * hiciera, cada chequeo de reprecio dejaría un Pedido abandonado en la base, y al
-   * confirmar se crearía un segundo.
-   */
   confirmar: z.boolean().default(false),
 });
 
-/** Único destino permitido del formulario: aunque el backend mandara otra URL, no se usa. */
 const WOMPI_CHECKOUT_URL = "https://checkout.wompi.co/p/";
 
-/**
- * Lo que devuelve `POST /api/commerce/pedidos/crear/`. Django calcula la firma de
- * integridad con un secreto que este runtime NO conoce: Vercel no guarda ninguna
- * credencial de Wompi.
- */
 const PedidoCreadoSchema = z.object({
   id_pedido: z.number(),
   referencia: z.string().min(1),
@@ -101,7 +93,16 @@ function json(body: unknown, status = 200) {
   });
 }
 
-export const POST: APIRoute = async ({ request }) => {
+function ipCliente(obtener: () => string): string | null {
+  try {
+    const ip = obtener().split(",")[0].trim();
+    return /^[0-9a-fA-F.:]{3,45}$/.test(ip) ? ip : null;
+  } catch {
+    return null;
+  }
+}
+
+export const POST: APIRoute = async ({ request, clientAddress }) => {
   let raw: unknown;
   try {
     raw = await request.json();
@@ -126,16 +127,13 @@ export const POST: APIRoute = async ({ request }) => {
     shipping,
     items,
     notes,
+    consent,
     expectedTotal,
     confirmar,
   } = parsed.data;
 
-  // No es un secreto, pero se lee en runtime (`getSecret`) para poder cambiarlo sin
-  // rebuild. Sin la variable, la página de respuesta de este mismo dominio.
   const REDIRECT_URL =
     getSecret("WOMPI_REDIRECT_URL") || new URL("/checkout/response", request.url).toString();
-
-  /* --------- Re-cotización server-to-server: la única fuente del monto --------- */
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), COTIZAR_TIMEOUT_MS);
@@ -151,7 +149,6 @@ export const POST: APIRoute = async ({ request }) => {
       signal: controller.signal,
     });
   } catch {
-    // Timeout o red caída. JAMÁS se cae de vuelta al monto del cliente.
     return json({ error: "No pudimos confirmar el costo de envío. Intenta de nuevo." }, 502);
   } finally {
     clearTimeout(timeout);
@@ -184,7 +181,6 @@ export const POST: APIRoute = async ({ request }) => {
   }
   const quote = quoteParsed.data;
 
-  /** Sólo para detectar un reprecio. El monto que se cobra lo firma Django (en centavos). */
   const amount = quote.totales.total;
 
   const ofrecido = expectedTotal != null ? Number(expectedTotal) : null;
@@ -193,16 +189,10 @@ export const POST: APIRoute = async ({ request }) => {
       ? Math.abs(ofrecido - Number(amount)) > 0.005
       : false;
 
-  // El precio cambió y el cliente todavía no confirmó ese nuevo precio: se corta ACÁ,
-  // antes de crear nada. Si se creara el Pedido en este punto, cada reprecio dejaría un
-  // Pedido abandonado y la confirmación posterior crearía un segundo.
   if (repriced && !confirmar) {
     return json({ quote, repriced });
   }
 
-  /* --------- Crear el Pedido pendiente: la única fuente del referenceCode --------- */
-  // Nunca se confía en `referenceCode` que mande el cliente (podría casar con el pedido
-  // de otra persona): siempre se usa la referencia real del pedido recién creado.
   let orderRes: Response;
   try {
     orderRes = await fetch(`${API_BASE}/api/commerce/pedidos/crear/`, {
@@ -216,6 +206,14 @@ export const POST: APIRoute = async ({ request }) => {
           tipo_documento: buyer.docType,
           documento: buyer.docNumber,
         },
+        entrega: { direccion: shipping.address, codigo_postal: shipping.zip ?? "" },
+        consentimiento: {
+          terminos: consent.terms,
+          datos: consent.dataConsent,
+          version_terminos: consent.termsVersion,
+          version_politica: consent.privacyVersion,
+        },
+        ip_cliente: ipCliente(() => clientAddress),
         id_municipio_destino: shipping.cityId,
         items: items.map((it) => ({ id_producto: it.id, cantidad: it.quantity })),
         notas: notes ?? "",
@@ -245,7 +243,6 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
     if (orderRes.status === 503) {
-      // Django no tiene bien configurado Wompi: no se creó ningún pedido.
       return json({ error: "Los pagos no están disponibles en este momento. Intenta más tarde." }, 503);
     }
     return json({ error: "No pudimos registrar el pedido. Intenta de nuevo." }, 502);
@@ -257,8 +254,6 @@ export const POST: APIRoute = async ({ request }) => {
   }
   const { checkout } = orderParsed.data;
 
-  // Web Checkout de Wompi: formulario GET a https://checkout.wompi.co/p/
-  // https://docs.wompi.co/docs/colombia/widget-checkout-web/
   const fields: Record<string, string> = {
     "public-key": checkout.llave_publica,
     currency: checkout.moneda,
