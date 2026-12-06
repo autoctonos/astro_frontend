@@ -293,7 +293,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
                   />
                   <span class="absolute -right-1.5 -top-1.5 flex min-w-5 items-center justify-center rounded-full bg-custom-dark-green px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums">
                     {it.cantidad}
-                    <span class="sr-only"> unidades</span>
+                    <span class="sr-only">{it.cantidad === 1 ? " unidad" : " unidades"}</span>
                   </span>
                 </div>
                 <p class="min-w-0 flex-1 text-sm font-medium leading-snug text-custom-black line-clamp-2">{it.nombre}</p>

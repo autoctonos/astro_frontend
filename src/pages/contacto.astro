@@ -2,102 +2,115 @@
 import Layout from "@/layouts/Layout.astro";
 import Navbar from "@/components/navigation/navbar";
 import ContactForm from "@/components/ContactForm";
-import { Mail, Phone, MapPin, Clock } from "lucide-react";
+import { RESPONSABLE, RUTA_POLITICA_DATOS, RUTA_TERMINOS } from "@/lib/legal";
+
+const motivoInicial = Astro.url.searchParams.get("motivo") ?? "";
+
+const canales = [
+  {
+    titulo: "Correo",
+    valor: RESPONSABLE.correo,
+    href: `mailto:${RESPONSABLE.correo}`,
+    icono: "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM3.5 6.5l8.5 6 8.5-6",
+  },
+  {
+    titulo: "WhatsApp",
+    valor: "+57 315 244 3011",
+    href: `https://wa.me/573152443011?text=${encodeURIComponent("Hola, les escribo desde la página de Autóctonos.")}`,
+    externo: true,
+    icono: "M6.6 3.5h2.6l1.5 4-2 1.3a11 11 0 0 0 5.5 5.5l1.3-2 4 1.5v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1",
+  },
+  {
+    titulo: "Horario de atención",
+    valor: "Lunes a viernes, 8:00 a. m. – 6:00 p. m.",
+    icono: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+  },
+  {
+    titulo: "Ubicación",
+    valor: "Colombia",
+    icono: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
+  },
+];
+
+const ayudas = [
+  { titulo: "¿Ya pagaste?", texto: "Ten a mano la referencia PEDIDO-… de tu correo de confirmación.", href: null },
+  { titulo: "Cambios y devoluciones", texto: "Retracto, garantía y reversión del pago.", href: `${RUTA_TERMINOS}#retracto` },
+  { titulo: "Tus datos personales", texto: "Qué usamos y cómo pedir que los corrijamos o borremos.", href: RUTA_POLITICA_DATOS },
+];
 ---
 
-<Layout title="Contacto - Autóctonos">
+<Layout title="Contacto · Autóctonos" description="Escríbenos sobre tu pedido, cambios y devoluciones, tus datos o para vender como productor.">
   <Navbar client:idle />
 
-  <section class="py-12 md:py-16">
-    <div class="mx-auto max-w-5xl">
+  <main class="mx-auto max-w-6xl px-4 pb-16 pt-10 md:pt-14">
+    <header class="max-w-2xl">
+      <h1 class="text-3xl font-bold tracking-tight text-custom-dark-green text-balance md:text-[2.75rem] md:leading-[1.1]">
+        ¿En qué te ayudamos?
+      </h1>
+      <p class="mt-4 text-base leading-relaxed text-custom-black/75 md:text-lg">
+        Escríbenos sobre tu pedido, un cambio o devolución, tus datos o si quieres vender tus
+        productos con nosotros. Te respondemos al correo que nos dejes.
+      </p>
+    </header>
 
-      
-      <div class="mb-10 text-center">
-        <span class="inline-block rounded-full bg-custom-light-green/20 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-custom-dark-green">
-          Contáctanos
-        </span>
-        <h1 class="mt-3 text-3xl font-bold text-custom-dark-green md:text-4xl text-balance">
-          ¿Tienes alguna pregunta?
-        </h1>
-        <p class="mt-3 text-sm leading-relaxed text-gray-500 md:text-base">
-          Estamos aquí para ayudarte. Escríbenos y te responderemos a la brevedad.
-        </p>
-      </div>
+    <div class="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+      <section aria-labelledby="titulo-formulario" class="scroll-mt-24 rounded-3xl border border-custom-dark-green/12 bg-white/85 p-6 shadow-[0_20px_40px_-28px_rgb(56_102_65/0.45)] md:p-9">
+        <h2 id="titulo-formulario" class="text-lg font-semibold text-custom-dark-green">Envíanos un mensaje</h2>
+        <p class="mb-6 mt-1 text-sm text-custom-black/60">Todos los campos son obligatorios, salvo los marcados como opcionales.</p>
+        <ContactForm client:load motivoInicial={motivoInicial} />
+      </section>
 
-      <div class="grid grid-cols-1 gap-8 lg:grid-cols-5">
+      <aside class="flex flex-col gap-8">
+        <section aria-labelledby="titulo-canales">
+          <h2 id="titulo-canales" class="text-sm font-semibold text-custom-dark-green">Otros canales</h2>
+          <ul class="mt-4 divide-y divide-custom-dark-green/10 border-y border-custom-dark-green/10">
+            {canales.map((c) => (
+              <li class="flex items-start gap-3.5 py-3.5">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 size-5 shrink-0 text-custom-medium-green" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d={c.icono} /></svg>
+                <div class="min-w-0">
+                  <p class="text-xs font-medium text-custom-black/60">{c.titulo}</p>
+                  {c.href ? (
+                    <a href={c.href} target={c.externo ? "_blank" : undefined} rel={c.externo ? "noopener noreferrer" : undefined} class="break-words text-[0.95rem] font-medium text-custom-dark-green underline-offset-4 hover:underline">{c.valor}{c.externo && <span class="sr-only"> (abre WhatsApp)</span>}</a>
+                  ) : (
+                    <p class="text-[0.95rem] font-medium text-custom-black/85">{c.valor}</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <aside class="flex flex-col gap-5 lg:col-span-2">
-
-          <div class="rounded-2xl border border-custom-medium-green/20 bg-white/60 p-6 backdrop-blur-sm">
-            <h2 class="mb-5 text-base font-semibold text-custom-dark-green">
-              Información de contacto
-            </h2>
-            <ul class="flex flex-col gap-4">
-              <li class="flex items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-custom-light-green/20">
-                  <Mail class="h-4 w-4 text-custom-dark-green" />
-                </span>
-                <div>
-                  <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Email</p>
-                  <a href="mailto:productos.autoctonos25@gmail.com" class="text-sm font-medium text-custom-dark-green hover:text-custom-medium-green transition-colors">
-                    productos.autoctonos25@gmail.com
+        <section aria-labelledby="titulo-ayuda">
+          <h2 id="titulo-ayuda" class="text-sm font-semibold text-custom-dark-green">Antes de escribir</h2>
+          <ul class="mt-4 space-y-4">
+            {ayudas.map((a) => (
+              <li>
+                {a.href ? (
+                  <a href={a.href} class="group block">
+                    <span class="text-[0.95rem] font-semibold text-custom-black group-hover:text-custom-dark-green">{a.titulo} <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-0.5">→</span></span>
+                    <span class="mt-0.5 block text-sm leading-relaxed text-custom-black/65">{a.texto}</span>
                   </a>
-                </div>
+                ) : (
+                  <>
+                    <span class="text-[0.95rem] font-semibold text-custom-black">{a.titulo}</span>
+                    <span class="mt-0.5 block text-sm leading-relaxed text-custom-black/65">{a.texto}</span>
+                  </>
+                )}
               </li>
-              <li class="flex items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-custom-light-green/20">
-                  <Phone class="h-4 w-4 text-custom-dark-green" />
-                </span>
-                <div>
-                  <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Teléfono</p>
-                  <a href="tel:+573000000000" class="text-sm font-medium text-custom-dark-green hover:text-custom-medium-green transition-colors">
-                    +57 300 000 0000
-                  </a>
-                </div>
-              </li>
-              <li class="flex items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-custom-light-green/20">
-                  <MapPin class="h-4 w-4 text-custom-dark-green" />
-                </span>
-                <div>
-                  <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Ubicación</p>
-                  <p class="text-sm font-medium text-custom-dark-green">Colombia</p>
-                </div>
-              </li>
-              <li class="flex items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-custom-light-green/20">
-                  <Clock class="h-4 w-4 text-custom-dark-green" />
-                </span>
-                <div>
-                  <p class="text-xs font-medium uppercase tracking-wide text-gray-400">Horario</p>
-                  <p class="text-sm font-medium text-custom-dark-green">Lun – Vie, 8 am – 6 pm</p>
-                </div>
-              </li>
-            </ul>
-          </div>
+            ))}
+          </ul>
+        </section>
 
-          <div class="rounded-2xl border border-custom-medium-green/20 bg-custom-dark-green/95 p-6 text-custom-cream">
-            <h3 class="text-base font-semibold">¿Eres productor?</h3>
-            <p class="mt-2 text-sm leading-relaxed text-custom-cream/80">
-              Si tienes productos artesanales y quieres unirte a nuestra plataforma, cuéntanos sobre ti.
-            </p>
-            <a
-              href="/producers"
-              class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-custom-light-green hover:text-custom-cream transition-colors"
-            >
-              Ver productores →
-            </a>
-          </div>
-        </aside>
-
-        <div class="rounded-2xl border border-custom-medium-green/20 bg-white/60 p-6 backdrop-blur-sm md:p-8 lg:col-span-3">
-          <h2 class="mb-6 text-base font-semibold text-custom-dark-green">
-            Envíanos un mensaje
-          </h2>
-          <ContactForm client:load />
-        </div>
-
-      </div>
+        <section class="rounded-2xl bg-custom-dark-green p-6 text-custom-cream">
+          <h2 class="text-base font-semibold text-white">¿Eres productor?</h2>
+          <p class="mt-2 text-sm leading-relaxed text-custom-cream/85">
+            Si elaboras productos artesanales o del campo y quieres venderlos aquí, cuéntanos sobre ti.
+          </p>
+          <a href="/contacto?motivo=productor#titulo-formulario" class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-custom-light-green underline-offset-4 hover:underline">
+            Quiero vender mis productos <span aria-hidden="true">→</span>
+          </a>
+        </section>
+      </aside>
     </div>
-  </section>
+  </main>
 </Layout>

@@ -1,147 +1,155 @@
-import { useState } from "react";
-import { z } from "zod";
-import { http } from "@/lib/http";
-import {
-  Mail,
-  User,
-  Phone,
-  MessageSquare,
-  Tag,
-  Send,
-  CheckCircle,
-  AlertCircle,
-  MapPin,
-  Clock,
-} from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Send } from "lucide-react";
+import { http, HttpError } from "@/lib/http";
+import { RUTA_POLITICA_DATOS, VERSION_POLITICA_DATOS } from "@/lib/legal";
 
-const contactSchema = z.object({
-  nombre: z.string().min(2, "El nombre debe tener al menos 2 caracteres."),
-  email: z.string().min(1, "El email es requerido.").email("Ingresa un email válido."),
-  telefono: z.string().optional(),
-  asunto: z.string().min(3, "El asunto debe tener al menos 3 caracteres."),
-  mensaje: z.string().min(10, "El mensaje debe tener al menos 10 caracteres."),
-});
+export const MOTIVOS = [
+  { value: "pedido", label: "Mi pedido", pideReferencia: true },
+  { value: "devoluciones", label: "Cambios o devoluciones", pideReferencia: true },
+  { value: "productor", label: "Vender como productor", pideReferencia: false },
+  { value: "datos", label: "Mis datos personales", pideReferencia: false },
+  { value: "otro", label: "Otro tema", pideReferencia: false },
+] as const;
 
-type ContactFormData = z.infer<typeof contactSchema>;
-type FieldErrors = Partial<Record<keyof ContactFormData, string>>;
+type Motivo = (typeof MOTIVOS)[number]["value"];
+type Campo = "nombre" | "email" | "telefono" | "motivo" | "referencia" | "mensaje" | "autorizo";
+type Errores = Partial<Record<Campo, string>>;
 
-function InputField({
-  icon: Icon,
-  label,
-  name,
-  value,
-  onChange,
-  placeholder,
-  type = "text",
-  error,
-  required = false,
-}: {
-  icon: React.ElementType;
-  label: string;
-  name: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  type?: string;
-  error?: string;
-  required?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="flex items-center gap-1.5 text-sm font-medium text-custom-dark-green">
-        {label}
-        {required && <span className="text-custom-red">*</span>}
-      </label>
-      <div className="relative">
-        <Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-custom-medium-green" />
-        <input
-          type={type}
-          name={name}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className={`w-full rounded-xl border bg-white/70 py-3 pl-10 pr-4 text-sm text-custom-black placeholder-gray-400 backdrop-blur-sm transition-all focus:outline-none focus:ring-2 focus:ring-custom-medium-green/50 ${
-            error
-              ? "border-custom-red/60 focus:ring-custom-red/30"
-              : "border-gray-200 hover:border-custom-medium-green/40"
-          }`}
-        />
-      </div>
-      {error && (
-        <p className="flex items-center gap-1 text-xs text-custom-red">
-          <AlertCircle className="h-3 w-3" />
-          {error}
-        </p>
-      )}
-    </div>
-  );
+const MENSAJE_MAX = 1000;
+const ORDEN: Campo[] = ["nombre", "email", "telefono", "motivo", "referencia", "mensaje", "autorizo"];
+
+function validar(f: Formulario, pideReferencia: boolean): Errores {
+  const e: Errores = {};
+  const nombre = f.nombre.trim();
+  if (nombre.length < 2) e.nombre = "Escribe tu nombre";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = "Escribe un correo válido, ej. nombre@gmail.com";
+  const tel = f.telefono.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
+  if (tel && !/^3[0-35]\d{8}$/.test(tel)) e.telefono = "Celular de 10 dígitos que empiece por 3";
+  if (!f.motivo) e.motivo = "Elige un motivo";
+  if (pideReferencia && f.referencia.trim() && !/^PEDIDO-[0-9A-F]{6,32}$/i.test(f.referencia.trim()))
+    e.referencia = "La referencia tiene la forma PEDIDO-XXXXXXXX";
+  if (f.mensaje.trim().length < 10) e.mensaje = "Cuéntanos un poco más (mínimo 10 caracteres)";
+  if (!f.autorizo) e.autorizo = "Necesitamos tu autorización para poder responderte";
+  return e;
 }
 
-export default function ContactForm() {
-  const [form, setForm] = useState<ContactFormData>({
-    nombre: "",
-    email: "",
-    telefono: "",
-    asunto: "",
-    mensaje: "",
-  });
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [serverError, setServerError] = useState("");
+type Formulario = {
+  nombre: string;
+  email: string;
+  telefono: string;
+  motivo: Motivo | "";
+  referencia: string;
+  mensaje: string;
+  autorizo: boolean;
+  sitio_web: string;
+};
 
-  const update = (field: keyof ContactFormData) => (value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
-  };
+const VACIO: Formulario = {
+  nombre: "",
+  email: "",
+  telefono: "",
+  motivo: "",
+  referencia: "",
+  mensaje: "",
+  autorizo: false,
+  sitio_web: "",
+};
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setServerError("");
+const inputBase =
+  "w-full rounded-xl border bg-white px-3.5 py-2.5 text-[0.95rem] text-custom-black placeholder:text-custom-black/40 transition-colors focus:outline-none focus-visible:border-custom-dark-green focus-visible:ring-2 focus-visible:ring-custom-medium-green/30";
 
-    const result = contactSchema.safeParse(form);
-    if (!result.success) {
-      const fieldErrors: FieldErrors = {};
-      result.error.issues.forEach((err) => {
-        const field = err.path[0] as keyof ContactFormData;
-        if (!fieldErrors[field]) fieldErrors[field] = err.message;
-      });
-      setErrors(fieldErrors);
+function claseInput(error?: string) {
+  return `${inputBase} ${error ? "border-custom-red/70" : "border-custom-black/15 hover:border-custom-dark-green/40"}`;
+}
+
+export default function ContactForm({ motivoInicial = "" }: { motivoInicial?: string }) {
+  const uid = useId();
+  const id = (c: string) => `${uid}-${c}`;
+  const [form, setForm] = useState<Formulario>(() => ({
+    ...VACIO,
+    motivo: MOTIVOS.some((m) => m.value === motivoInicial) ? (motivoInicial as Motivo) : "",
+  }));
+  const [errores, setErrores] = useState<Errores>({});
+  const [enviando, setEnviando] = useState(false);
+  const [enviado, setEnviado] = useState(false);
+  const [errorServidor, setErrorServidor] = useState("");
+  const exitoRef = useRef<HTMLHeadingElement>(null);
+
+  const motivo = MOTIVOS.find((m) => m.value === form.motivo);
+  const pideReferencia = !!motivo?.pideReferencia;
+
+  useEffect(() => {
+    if (enviado) exitoRef.current?.focus();
+  }, [enviado]);
+
+  function cambiar<K extends keyof Formulario>(campo: K, valor: Formulario[K]) {
+    setForm((f) => ({ ...f, [campo]: valor }));
+    if (errores[campo as Campo]) setErrores((e) => ({ ...e, [campo]: undefined }));
+  }
+
+  function enfocar(campo: Campo) {
+    document.getElementById(id(campo))?.focus();
+  }
+
+  async function enviar(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErrorServidor("");
+    const encontrados = validar(form, pideReferencia);
+    if (Object.keys(encontrados).length) {
+      setErrores(encontrados);
+      enfocar(ORDEN.find((c) => encontrados[c])!);
       return;
     }
-
-    setLoading(true);
+    setEnviando(true);
     try {
       await http("/api/contacto/", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          nombre: form.nombre.trim(),
+          email: form.email.trim(),
+          telefono: form.telefono,
+          asunto: motivo?.label ?? "Contacto",
+          referencia_pedido: pideReferencia ? form.referencia.trim() : "",
+          mensaje: form.mensaje.trim(),
+          autorizo_datos: form.autorizo,
+          version_politica: VERSION_POLITICA_DATOS,
+          sitio_web: form.sitio_web,
+        }),
       });
-      setSuccess(true);
-      setForm({ nombre: "", email: "", telefono: "", asunto: "", mensaje: "" });
-    } catch {
-      setServerError("Hubo un error al enviar el mensaje. Intenta de nuevo más tarde.");
+      setEnviado(true);
+      setForm(VACIO);
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 429) {
+        setErrorServidor("Recibimos varios mensajes seguidos desde tu conexión. Intenta de nuevo en una hora o escríbenos al correo.");
+      } else if (err instanceof HttpError && err.status === 400) {
+        setErrorServidor("Revisa los datos del formulario e intenta de nuevo.");
+      } else {
+        setErrorServidor("No pudimos enviar tu mensaje. Revisa tu conexión e intenta de nuevo, o escríbenos al correo.");
+      }
     } finally {
-      setLoading(false);
+      setEnviando(false);
     }
-  };
+  }
 
-  if (success) {
+  if (enviado) {
     return (
-      <div className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-custom-medium-green/20 bg-white/60 p-10 text-center backdrop-blur-sm">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-custom-light-green/20">
-          <CheckCircle className="h-8 w-8 text-custom-dark-green" />
-        </div>
+      <div className="flex flex-col items-start gap-4 py-6" role="status">
+        <span className="flex size-12 items-center justify-center rounded-full bg-custom-light-green/25">
+          <CheckCircle2 className="size-6 text-custom-dark-green" aria-hidden="true" />
+        </span>
         <div>
-          <h3 className="text-xl font-semibold text-custom-dark-green">
-            ¡Mensaje enviado!
+          <h3 ref={exitoRef} tabIndex={-1} className="text-xl font-semibold text-custom-dark-green outline-none">
+            Recibimos tu mensaje
           </h3>
-          <p className="mt-1.5 text-sm text-gray-500">
-            Gracias por contactarnos. Te responderemos pronto.
+          <p className="mt-1.5 max-w-md text-[0.95rem] leading-relaxed text-custom-black/70">
+            Te respondemos al correo que nos dejaste en nuestro horario de atención. Si es sobre un
+            pedido, ya tenemos tu referencia.
           </p>
         </div>
         <button
-          onClick={() => setSuccess(false)}
-          className="btn-primary rounded-xl px-6 py-2.5 text-sm font-medium"
+          type="button"
+          onClick={() => setEnviado(false)}
+          className="rounded-xl border border-custom-dark-green/30 px-4 py-2 text-sm font-semibold text-custom-dark-green transition-colors hover:bg-custom-dark-green/5"
         >
           Enviar otro mensaje
         </button>
@@ -149,107 +157,125 @@ export default function ContactForm() {
     );
   }
 
+  const MensajeError = ({ campo }: { campo: Campo }) =>
+    errores[campo] ? (
+      <p id={`${id(campo)}-error`} className="mt-1.5 flex items-center gap-1.5 text-xs text-custom-red">
+        <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+        {errores[campo]}
+      </p>
+    ) : null;
+
+  const aria = (campo: Campo) => ({
+    id: id(campo),
+    "aria-invalid": !!errores[campo] || undefined,
+    "aria-describedby": errores[campo] ? `${id(campo)}-error` : undefined,
+  });
+
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <InputField
-          icon={User}
-          label="Nombre completo"
-          name="nombre"
-          value={form.nombre}
-          onChange={update("nombre")}
-          placeholder="Tu nombre"
-          required
-          error={errors.nombre}
-        />
-        <InputField
-          icon={Mail}
-          label="Correo electrónico"
-          name="email"
-          value={form.email}
-          onChange={update("email")}
-          placeholder="tu@email.com"
-          type="email"
-          required
-          error={errors.email}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <InputField
-          icon={Phone}
-          label="Teléfono"
-          name="telefono"
-          value={form.telefono ?? ""}
-          onChange={update("telefono")}
-          placeholder="+57 300 000 0000"
-          type="tel"
-          error={errors.telefono}
-        />
-        <InputField
-          icon={Tag}
-          label="Asunto"
-          name="asunto"
-          value={form.asunto}
-          onChange={update("asunto")}
-          placeholder="¿En qué te podemos ayudar?"
-          required
-          error={errors.asunto}
-        />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-1.5 text-sm font-medium text-custom-dark-green">
-          <MessageSquare className="h-4 w-4 text-custom-medium-green" />
-          Mensaje
-          <span className="text-custom-red">*</span>
-        </label>
-        <textarea
-          name="mensaje"
-          value={form.mensaje}
-          onChange={(e) => update("mensaje")(e.target.value)}
-          placeholder="Cuéntanos con detalle tu consulta, pedido especial o propuesta..."
-          rows={5}
-          maxLength={1000}
-          className={`w-full resize-none rounded-xl border bg-white/70 px-4 py-3 text-sm text-custom-black placeholder-gray-400 backdrop-blur-sm transition-all focus:outline-none focus:ring-2 focus:ring-custom-medium-green/50 ${
-            errors.mensaje
-              ? "border-custom-red/60 focus:ring-custom-red/30"
-              : "border-gray-200 hover:border-custom-medium-green/40"
-          }`}
-        />
-        <div className="flex items-center justify-between">
-          {errors.mensaje ? (
-            <p className="flex items-center gap-1 text-xs text-custom-red">
-              <AlertCircle className="h-3 w-3" />
-              {errors.mensaje}
-            </p>
-          ) : (
-            <span />
-          )}
-          <span className="text-xs text-gray-400">{form.mensaje.length}/1000</span>
+    <form onSubmit={enviar} noValidate className="grid gap-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor={id("nombre")} className="mb-1.5 block text-sm font-medium text-custom-black">Nombre</label>
+          <input {...aria("nombre")} autoComplete="name" value={form.nombre} onChange={(e) => cambiar("nombre", e.target.value)} placeholder="Nombre y apellido" className={claseInput(errores.nombre)} />
+          <MensajeError campo="nombre" />
+        </div>
+        <div>
+          <label htmlFor={id("email")} className="mb-1.5 block text-sm font-medium text-custom-black">Correo electrónico</label>
+          <input {...aria("email")} type="email" inputMode="email" autoComplete="email" value={form.email} onChange={(e) => cambiar("email", e.target.value)} placeholder="nombre@gmail.com" className={claseInput(errores.email)} />
+          <MensajeError campo="email" />
         </div>
       </div>
 
-      {serverError && (
-        <div className="flex items-center gap-2 rounded-xl border border-custom-red/20 bg-custom-red/10 px-4 py-3 text-sm text-custom-red">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {serverError}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor={id("telefono")} className="mb-1.5 block text-sm font-medium text-custom-black">
+            Celular <span className="font-normal text-custom-black/55">(opcional)</span>
+          </label>
+          <input {...aria("telefono")} type="tel" inputMode="tel" autoComplete="tel-national" value={form.telefono} onChange={(e) => cambiar("telefono", e.target.value)} placeholder="300 123 4567" className={claseInput(errores.telefono)} />
+          <MensajeError campo="telefono" />
+        </div>
+        <div>
+          <label htmlFor={id("motivo")} className="mb-1.5 block text-sm font-medium text-custom-black">Motivo</label>
+          <div className="relative">
+            <select {...aria("motivo")} value={form.motivo} onChange={(e) => cambiar("motivo", e.target.value as Motivo)} className={`${claseInput(errores.motivo)} appearance-none pr-10`}>
+            <option value="" disabled>Elige un motivo</option>
+            {MOTIVOS.map((m) => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+          </select>
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-custom-dark-green" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8l5 5 5-5" /></svg>
+          </div>
+          <MensajeError campo="motivo" />
+        </div>
+      </div>
+
+      {pideReferencia && (
+        <div>
+          <label htmlFor={id("referencia")} className="mb-1.5 block text-sm font-medium text-custom-black">
+            Referencia del pedido <span className="font-normal text-custom-black/55">(si la tienes)</span>
+          </label>
+          <input {...aria("referencia")} value={form.referencia} onChange={(e) => cambiar("referencia", e.target.value.toUpperCase())} placeholder="PEDIDO-5CC618922BCEE04F" spellCheck={false} autoCapitalize="characters" className={`${claseInput(errores.referencia)} font-mono text-sm tracking-wide`} />
+          <p className="mt-1.5 text-xs text-custom-black/55">Está en el correo de confirmación y en la página que viste al pagar.</p>
+          <MensajeError campo="referencia" />
         </div>
       )}
 
+      <div>
+        <div className="mb-1.5 flex items-baseline justify-between">
+          <label htmlFor={id("mensaje")} className="text-sm font-medium text-custom-black">Mensaje</label>
+          <span className="text-xs tabular-nums text-custom-black/50" aria-hidden="true">
+            {form.mensaje.length}/{MENSAJE_MAX}
+          </span>
+        </div>
+        <textarea {...aria("mensaje")} rows={5} maxLength={MENSAJE_MAX} value={form.mensaje} onChange={(e) => cambiar("mensaje", e.target.value)} placeholder={
+            form.motivo === "productor"
+              ? "Cuéntanos qué productos elaboras, en qué municipio y cómo te contactamos"
+              : "Cuéntanos en qué te podemos ayudar"
+          } className={`${claseInput(errores.mensaje)} resize-y`} />
+        <MensajeError campo="mensaje" />
+      </div>
+
+      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label htmlFor={id("sitio_web")}>Sitio web</label>
+        <input id={id("sitio_web")} tabIndex={-1} autoComplete="off" value={form.sitio_web} onChange={(e) => cambiar("sitio_web", e.target.value)} />
+      </div>
+
+      <div>
+        <label htmlFor={id("autorizo")} className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-custom-black/80">
+          <input {...aria("autorizo")} type="checkbox" checked={form.autorizo} onChange={(e) => cambiar("autorizo", e.target.checked)} className="mt-0.5 size-4 shrink-0 cursor-pointer accent-custom-dark-green" />
+          <span>
+            Autorizo el tratamiento de mis datos según la{" "}
+            <a href={RUTA_POLITICA_DATOS} target="_blank" rel="noopener" className="font-semibold text-custom-dark-green underline underline-offset-2">
+              política de tratamiento de datos
+            </a>{" "}
+            para que me respondan.
+          </span>
+        </label>
+        <MensajeError campo="autorizo" />
+      </div>
+
+      <div aria-live="polite">
+        {errorServidor && (
+          <div className="flex items-start gap-2 rounded-xl border border-custom-red/25 bg-custom-red/5 px-4 py-3 text-sm text-custom-red">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {errorServidor}
+          </div>
+        )}
+      </div>
+
       <button
         type="submit"
-        disabled={loading}
-        className="btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-10 sm:self-end"
+        disabled={enviando}
+        className="inline-flex items-center justify-center gap-2 justify-self-start rounded-xl bg-custom-dark-green px-6 py-3 text-sm font-semibold text-white shadow-[0_6px_16px_-8px_rgb(56_102_65/0.6)] transition-colors hover:bg-custom-medium-green focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-custom-dark-green disabled:cursor-wait disabled:opacity-70 max-sm:w-full"
       >
-        {loading ? (
+        {enviando ? (
           <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-            Enviando...
+            <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent motion-reduce:animate-none" aria-hidden="true" />
+            Enviando…
           </>
         ) : (
           <>
-            <Send className="h-4 w-4" />
+            <Send className="size-4" aria-hidden="true" />
             Enviar mensaje
           </>
         )}

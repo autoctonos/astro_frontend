@@ -39,6 +39,7 @@ import {
   type BuyerField,
   type DocType,
 } from "@/lib/validation/checkout";
+import { RUTA_POLITICA_DATOS, RUTA_TERMINOS, VERSION_POLITICA_DATOS, VERSION_TERMINOS } from "@/lib/legal";
 import { useCartStore, formatCOP, syncCartPricing, incCart, decCart, removeFromCart, addToCart } from "@/stores/cart";
 import type { CartItem } from "@/stores/cart";
 import { useShippingDestinos, useShippingQuote } from "@/hooks/useShippingQuote";
@@ -69,9 +70,10 @@ type Shipping = {
   zip?: string;
 };
 
-type FieldKey = BuyerField | "state" | "cityId" | "address" | "zip";
+type FieldKey = BuyerField | "state" | "cityId" | "address" | "zip" | "terms" | "dataConsent";
 
-/** Orden visual: el primero inválido de esta lista es el que recibe el foco al enviar. */
+type Consent = { terms: boolean; dataConsent: boolean };
+
 const FIELD_ORDER: FieldKey[] = [
   "fullName",
   "docType",
@@ -82,12 +84,18 @@ const FIELD_ORDER: FieldKey[] = [
   "cityId",
   "address",
   "zip",
+  "terms",
+  "dataConsent",
 ];
 
 const fieldId = (field: FieldKey) => `checkout-${field}`;
 
-function fieldError(field: FieldKey, buyer: Buyer, shipping: Shipping): string | null {
+function fieldError(field: FieldKey, buyer: Buyer, shipping: Shipping, consent: Consent): string | null {
   switch (field) {
+    case "terms":
+      return consent.terms ? null : "Acepta los términos y condiciones para continuar";
+    case "dataConsent":
+      return consent.dataConsent ? null : "Autoriza el tratamiento de tus datos para poder procesar tu pedido";
     case "state":
       return shipping.stateId ? null : "Selecciona un departamento";
     case "cityId":
@@ -132,12 +140,11 @@ export default function CheckoutShipping() {
     zip: "",
   });
   const [notes, setNotes] = useState("");
+  const [consent, setConsent] = useState<Consent>({ terms: false, dataConsent: false });
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [formAlert, setFormAlert] = useState<string | null>(null);
-
-  /* ------------------------------ destinos ------------------------------ */
 
   const { destinos, loading: destinosLoading, error: destinosError } = useShippingDestinos();
   const departamentos = destinos?.departamentos ?? [];
@@ -174,16 +181,11 @@ export default function CheckoutShipping() {
   }, [quote]);
 
   const activeQuote = serverQuote ?? quote;
-  // El sobreflete nunca se muestra aparte: cada guía es un solo «Valor envío»
-  // (flete + sobreflete, ya sumado en el backend). Con una sola guía y sin descuento,
-  // esa fila ES el total del envío y no se repite.
   const variosEnvios = (activeQuote?.grupos.length ?? 0) > 1;
   const hayDescuentoEnvio = !!activeQuote && esPositivo(activeQuote.totales.descuento_envio);
   const desgloseEnvio = variosEnvios || hayDescuentoEnvio;
 
   const [priceNotice, setPriceNotice] = useState(false);
-  // Último producto quitado del resumen: se puede deshacer durante unos segundos, para
-  // que un toque accidental no obligue a volver a la tienda a buscarlo.
   const [quitado, setQuitado] = useState<CartItem | null>(null);
   const quitadoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quitar = (item: CartItem) => {
@@ -247,7 +249,6 @@ export default function CheckoutShipping() {
   const disabled =
     items.length === 0 || submitting || !activeQuote || quoteLoading || !!quoteError;
 
-  /** Lleva al comprador al primer campo con error, en el orden en que se ve el formulario. */
   function focusFirstInvalid(found: Partial<Record<FieldKey, string>>) {
     const first = FIELD_ORDER.find((f) => found[f]);
     if (!first) return;
@@ -272,7 +273,7 @@ export default function CheckoutShipping() {
   function validate() {
     const found: Partial<Record<FieldKey, string>> = {};
     for (const f of FIELD_ORDER) {
-      const msg = fieldError(f, buyer, shipping);
+      const msg = fieldError(f, buyer, shipping, consent);
       if (msg) found[f] = msg;
     }
     if (Object.keys(found).length) {
@@ -284,19 +285,17 @@ export default function CheckoutShipping() {
     return true;
   }
 
-  /** Se valida al salir del campo; mientras haya error visible, se revalida al escribir. */
   function touch(field: FieldKey) {
     setTouched((t) => ({ ...t, [field]: true }));
-    setErrors((e) => ({ ...e, [field]: fieldError(field, buyer, shipping) ?? "" }));
+    setErrors((e) => ({ ...e, [field]: fieldError(field, buyer, shipping, consent) ?? "" }));
   }
 
   function revalidate(field: FieldKey, nextBuyer: Buyer, nextShipping: Shipping) {
     if (!touched[field] && !errors[field]) return;
-    const msg = fieldError(field, nextBuyer, nextShipping) ?? "";
+    const msg = fieldError(field, nextBuyer, nextShipping, consent) ?? "";
     setErrors((e) => ({ ...e, [field]: msg }));
   }
 
-  // Si todo quedó corregido, el aviso general sobra.
   useEffect(() => {
     if (formAlert && !Object.values(errors).some(Boolean)) setFormAlert(null);
   }, [errors, formAlert]);
@@ -323,6 +322,12 @@ export default function CheckoutShipping() {
         shipping,
         items: items.map((it) => ({ id: it.id, quantity: it.quantity })),
         notes,
+        consent: {
+          terms: consent.terms,
+          dataConsent: consent.dataConsent,
+          termsVersion: VERSION_TERMINOS,
+          privacyVersion: VERSION_POLITICA_DATOS,
+        },
         expectedTotal: activeQuote.totales.total,
         confirmar,
       };
@@ -388,8 +393,6 @@ export default function CheckoutShipping() {
     if (field === "phone") value = normalizePhone(raw);
     if (field === "docNumber") value = normalizeDocNumber(buyer.docType, raw);
     const next = { ...buyer, [field]: value };
-    // Al cambiar el tipo, el número se limpia con las reglas del nuevo tipo
-    // (p. ej. de pasaporte alfanumérico a cédula sólo dígitos).
     if (field === "docType") next.docNumber = normalizeDocNumber(value, buyer.docNumber);
     setBuyer(next);
     revalidate(field, next, shipping);
@@ -405,7 +408,7 @@ export default function CheckoutShipping() {
   const docRule = DOC_RULES[buyer.docType as DocType] ?? DOC_RULES.CC;
   const emailSuggestion = touched.email && !errors.email ? suggestEmail(buyer.email) : null;
   const isValid = (field: FieldKey) =>
-    !!touched[field] && !errors[field] && !fieldError(field, buyer, shipping);
+    !!touched[field] && !errors[field] && !fieldError(field, buyer, shipping, consent);
   const handleDepartamento = (value: string) => {
     const id = Number(value);
     const dep = departamentos.find((d) => d.id_departamento === id);
@@ -972,6 +975,67 @@ export default function CheckoutShipping() {
                   </div>
                 </div>
 
+                <fieldset className="mb-5 space-y-3">
+                  <legend className="sr-only">Autorizaciones</legend>
+                  {(
+                    [
+                      {
+                        key: "terms" as const,
+                        label: (
+                          <>
+                            Acepto los{" "}
+                            <a href={RUTA_TERMINOS} target="_blank" rel="noopener" className="font-semibold text-custom-dark-green underline underline-offset-2 hover:text-custom-medium-green">
+                              términos y condiciones
+                            </a>
+                            .
+                          </>
+                        ),
+                      },
+                      {
+                        key: "dataConsent" as const,
+                        label: (
+                          <>
+                            Autorizo el tratamiento de mis datos personales según la{" "}
+                            <a href={RUTA_POLITICA_DATOS} target="_blank" rel="noopener" className="font-semibold text-custom-dark-green underline underline-offset-2 hover:text-custom-medium-green">
+                              política de tratamiento de datos
+                            </a>{" "}
+                            para procesar y entregar mi pedido.
+                          </>
+                        ),
+                      },
+                    ]
+                  ).map(({ key, label }) => {
+                    const error = touched[key] ? errors[key] : "";
+                    return (
+                      <div key={key}>
+                        <label htmlFor={fieldId(key)} className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-custom-black/80">
+                          <input
+                            id={fieldId(key)}
+                            type="checkbox"
+                            checked={consent[key]}
+                            onChange={(e) => {
+                              const next = { ...consent, [key]: e.target.checked };
+                              setConsent(next);
+                              if (touched[key] || errors[key]) {
+                                setErrors((er) => ({ ...er, [key]: fieldError(key, buyer, shipping, next) ?? "" }));
+                              }
+                            }}
+                            aria-invalid={!!error}
+                            aria-describedby={error ? `${fieldId(key)}-error` : undefined}
+                            className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-custom-dark-green"
+                          />
+                          <span>{label}</span>
+                        </label>
+                        {error && (
+                          <p id={`${fieldId(key)}-error`} className="mt-1 pl-[26px] text-xs text-red-700">
+                            {error}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </fieldset>
+
                 <div role="alert" aria-live="assertive">
                   {formAlert && (
                     <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2.5 text-xs text-red-700">
@@ -1014,12 +1078,6 @@ export default function CheckoutShipping() {
                   </p>
                 )}
 
-                <p className="mt-3 text-center text-[10px] leading-relaxed text-custom-black/50">
-                  Al iniciar el pago, aceptas nuestros{" "}
-                  <a href="#" className="underline transition-colors hover:text-custom-dark-green">
-                    Términos y Condiciones
-                  </a>
-                </p>
               </div>
             </div>
           </div>
