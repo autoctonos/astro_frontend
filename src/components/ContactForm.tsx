@@ -2,6 +2,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Send } from "lucide-react";
 import { http, HttpError } from "@/lib/http";
 import { RUTA_POLITICA_DATOS, VERSION_POLITICA_DATOS } from "@/lib/legal";
+import {
+  formatPhone,
+  normalizeEmail,
+  normalizeFullName,
+  normalizePhone,
+  suggestEmail,
+  validateEmail,
+  validateFullName,
+  validatePhone,
+} from "@/lib/validation/checkout";
 
 export const MOTIVOS = [
   { value: "pedido", label: "Mi pedido", pideReferencia: true },
@@ -20,11 +30,13 @@ const ORDEN: Campo[] = ["nombre", "email", "telefono", "motivo", "referencia", "
 
 function validar(f: Formulario, pideReferencia: boolean): Errores {
   const e: Errores = {};
-  const nombre = f.nombre.trim();
-  if (nombre.length < 2) e.nombre = "Escribe tu nombre";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) e.email = "Escribe un correo válido, ej. nombre@gmail.com";
-  const tel = f.telefono.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
-  if (tel && !/^3[0-35]\d{8}$/.test(tel)) e.telefono = "Celular de 10 dígitos que empiece por 3";
+  // Mismas reglas que el checkout (`lib/validation/checkout.ts`); el celular es opcional.
+  const nombre = validateFullName(f.nombre);
+  if (nombre) e.nombre = nombre;
+  const email = validateEmail(f.email);
+  if (email) e.email = email;
+  const tel = normalizePhone(f.telefono) ? validatePhone(f.telefono) : null;
+  if (tel) e.telefono = tel;
   if (!f.motivo) e.motivo = "Elige un motivo";
   if (pideReferencia && f.referencia.trim() && !/^PEDIDO-[0-9A-F]{6,32}$/i.test(f.referencia.trim()))
     e.referencia = "La referencia tiene la forma PEDIDO-XXXXXXXX";
@@ -87,6 +99,15 @@ export default function ContactForm({ motivoInicial = "" }: { motivoInicial?: st
     if (errores[campo as Campo]) setErrores((e) => ({ ...e, [campo]: undefined }));
   }
 
+  /** Valida un campo al salir de él (si tiene algo escrito), como en el checkout. */
+  function revisar(campo: "nombre" | "email" | "telefono") {
+    if (!form[campo].trim()) return;
+    const error = validar(form, pideReferencia)[campo];
+    setErrores((e) => ({ ...e, [campo]: error }));
+  }
+
+  const sugerenciaEmail = !errores.email && form.email.includes("@") ? suggestEmail(form.email) : null;
+
   function enfocar(campo: Campo) {
     document.getElementById(id(campo))?.focus();
   }
@@ -105,9 +126,9 @@ export default function ContactForm({ motivoInicial = "" }: { motivoInicial?: st
       await http("/api/contacto/", {
         method: "POST",
         body: JSON.stringify({
-          nombre: form.nombre.trim(),
-          email: form.email.trim(),
-          telefono: form.telefono,
+          nombre: normalizeFullName(form.nombre),
+          email: normalizeEmail(form.email),
+          telefono: normalizePhone(form.telefono),
           asunto: motivo?.label ?? "Contacto",
           referencia_pedido: pideReferencia ? form.referencia.trim() : "",
           mensaje: form.mensaje.trim(),
@@ -176,12 +197,28 @@ export default function ContactForm({ motivoInicial = "" }: { motivoInicial?: st
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor={id("nombre")} className="mb-1.5 block text-sm font-medium text-custom-black">Nombre</label>
-          <input {...aria("nombre")} autoComplete="name" value={form.nombre} onChange={(e) => cambiar("nombre", e.target.value)} placeholder="Nombre y apellido" className={claseInput(errores.nombre)} />
+          <input {...aria("nombre")} autoComplete="name" autoCapitalize="words" maxLength={80} value={form.nombre} onChange={(e) => cambiar("nombre", e.target.value)} onBlur={() => revisar("nombre")} placeholder="Nombre y apellido" className={claseInput(errores.nombre)} />
           <MensajeError campo="nombre" />
         </div>
         <div>
           <label htmlFor={id("email")} className="mb-1.5 block text-sm font-medium text-custom-black">Correo electrónico</label>
-          <input {...aria("email")} type="email" inputMode="email" autoComplete="email" value={form.email} onChange={(e) => cambiar("email", e.target.value)} placeholder="nombre@gmail.com" className={claseInput(errores.email)} />
+          <input {...aria("email")} type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} maxLength={254} value={form.email} onChange={(e) => cambiar("email", e.target.value)} onBlur={() => revisar("email")} placeholder="nombre@gmail.com" className={claseInput(errores.email)} />
+          {sugerenciaEmail && (
+            <p className="mt-1.5 text-xs text-custom-black/75">
+              ¿Quisiste decir{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  cambiar("email", sugerenciaEmail);
+                  enfocar("email");
+                }}
+                className="rounded font-semibold text-custom-dark-green underline decoration-custom-dark-green/40 underline-offset-2 hover:decoration-custom-dark-green"
+              >
+                {sugerenciaEmail}
+              </button>
+              ?
+            </p>
+          )}
           <MensajeError campo="email" />
         </div>
       </div>
@@ -191,7 +228,10 @@ export default function ContactForm({ motivoInicial = "" }: { motivoInicial?: st
           <label htmlFor={id("telefono")} className="mb-1.5 block text-sm font-medium text-custom-black">
             Celular <span className="font-normal text-custom-black/55">(opcional)</span>
           </label>
-          <input {...aria("telefono")} type="tel" inputMode="tel" autoComplete="tel-national" value={form.telefono} onChange={(e) => cambiar("telefono", e.target.value)} placeholder="300 123 4567" className={claseInput(errores.telefono)} />
+          <div className="relative">
+            <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[0.95rem] text-custom-black/55">+57</span>
+            <input {...aria("telefono")} type="tel" inputMode="numeric" autoComplete="tel-national" value={formatPhone(form.telefono)} onChange={(e) => cambiar("telefono", normalizePhone(e.target.value))} onBlur={() => revisar("telefono")} placeholder="300 123 4567" className={`${claseInput(errores.telefono)} pl-12`} />
+          </div>
           <MensajeError campo="telefono" />
         </div>
         <div>
