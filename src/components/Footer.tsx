@@ -74,7 +74,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-center gap-4 border-t border-custom-medium-green/30 pt-6 text-xs text-custom-cream/70 sm:flex-row">
-          <p className="font-mono text-[11px] tabular-nums text-custom-cream/70" title="Versión del sitio y commit desplegado">
+          <p className="font-mono text-[11px] tabular-nums text-custom-cream/70" title="Versión del sitio">
               Autóctonos v{VERSION}
             </p>
           <p className="text-center sm:text-left">

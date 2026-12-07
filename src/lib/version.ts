@@ -1,5 +1,5 @@
 /**
- * Versión del sitio, visible en el footer junto al commit desplegado.
+ * Versión del sitio, visible en el footer.
  *
  * Súbela en cada release (MAYOR.MENOR.ARREGLO):
  * - arreglo pequeño (texto, un bug)        → 1.0.0 → 1.0.1
